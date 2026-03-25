@@ -4,7 +4,7 @@ Main application file
 """
 import streamlit as st
 import json
-from config import STREAMLIT_CONFIG
+from config import STREAMLIT_CONFIG, OPENAI_API_KEY
 from research_engine import ResearchEngine
 
 # Configure Streamlit page
@@ -17,22 +17,39 @@ def main():
     st.title("🔍 Deep Research Assistant")
     st.markdown("---")
     
-    # Sidebar for API key input
+    # Sidebar for API key configuration
     with st.sidebar:
         st.header("🔑 Configuration")
-        api_key = st.text_input(
-            "OpenAI API Key",
-            type="password",
-            help="Enter your OpenAI API key here"
-        )
-        
-        if api_key:
-            st.success("API Key configured!")
-            # Store API key in session state
-            st.session_state.api_key = api_key
+
+        # Resolve API key: Streamlit secrets → env var → manual input
+        resolved_key = None
+
+        # 1. Try Streamlit secrets (best for cloud deployment)
+        try:
+            resolved_key = st.secrets.get("OPENAI_API_KEY")
+        except Exception:
+            pass
+
+        # 2. Fall back to environment variable / .env file
+        if not resolved_key:
+            resolved_key = OPENAI_API_KEY
+
+        if resolved_key:
+            st.session_state.api_key = resolved_key
+            st.success("API Key loaded automatically")
         else:
-            st.warning("Please enter your OpenAI API key to continue")
-            st.stop()
+            # 3. Manual input as last resort
+            manual_key = st.text_input(
+                "OpenAI API Key",
+                type="password",
+                help="Set OPENAI_API_KEY in your environment or .env file to skip this step"
+            )
+            if manual_key:
+                st.success("API Key configured!")
+                st.session_state.api_key = manual_key
+            else:
+                st.warning("No API key found. Enter one above or set OPENAI_API_KEY in your environment.")
+                st.stop()
     
     # Initialize session state
     if 'research_engine' not in st.session_state:
